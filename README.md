@@ -10,7 +10,7 @@ Run from this repository's root in MATLAB or GNU Octave. The enhanced presets ne
 test_clmlc
 addpath('benchmarks')
 names = {'corel5k'};
-[R,C] = reproduce_clmlc('data','','v12',names,'recorded');
+[R,C] = reproduce_clmlc('data','','v13',names,'recorded');
 disp(C.delta)
 disp([C.hits C.total])
 ~~~
@@ -23,17 +23,17 @@ Use N rows of features in `X`, binary labels of shape L by N in `Y`, and D match
 
 Train a supervised projection, route each row to a cluster and combine a shared ridge fit with local label models. The enhanced model also scores recurring label sets. It extends the paper's two-chain local model.
 
-V12 reuses sparse local targets and prediction constants, selects a dual calculation for wide designs, and bounds the projection cache at 8 MiB. The limit covers that cache only. The benchmark uses 20 clusters for the first six datasets and 100 for the remaining twelve. The projection dimension is at most 30.
+V13 skips distance comparisons to stationary centers when the previous nearest center has not moved. It also stores more local classifiers in factored form, keeping sparse targets separate from the projection. The projection cache is limited to 8 MiB. The benchmark uses 20 clusters for the first six datasets and 100 for the remaining twelve. The projection dimension is at most 30. Use the explicit profile below to opt in. Omitting the second profile argument retains V12.
 
 ~~~matlab
 addpath('benchmarks')
-o = clmlc_profile(20);
+o = clmlc_profile(20,'v13');
 m = CLMLC_train(X,Y,o);
 [P,scores,route] = CLMLC_predict(m,Xt,512);
 assert(isequal(P,double(scores>=0.5)))
 ~~~
 
-Use `clmlc_profile(100)` for the large suite. Requesting only the first output of `CLMLC_predict(m,Xt,512,'sparse')` avoids retaining a dense score matrix. The original `CLMLC(X,Y,Xt,opts)` entry point remains available.
+Use `clmlc_profile(100,'v13')` for the large suite. Requesting only the first output of `CLMLC_predict(m,Xt,512,'sparse')` avoids retaining a dense score matrix. The original `CLMLC(X,Y,Xt,opts)` entry point remains available.
 
 ## Reproduce the published-table comparison
 
@@ -46,28 +46,32 @@ python3 benchmarks/fetch_data.py --suite CLMLC --out prepared --cache raw
 ~~~matlab
 addpath('benchmarks')
 seeds = [1 23 347 811 1559];
-[R,C] = reproduce_clmlc('prepared','','v12',[],'recorded',seeds);
+[R,C] = reproduce_clmlc('prepared','','v13',[],'recorded',seeds);
 disp([C.hits C.total])
 ~~~
 
 Each row averages five folds over all specified split seeds. All labels are included in Macro-F1. A zero denominator contributes zero. Pass a new output directory as the second argument to save detailed records containing test indices, labels and predictions. Keep those records private. The recorded plans enable the same splits across runtimes. They are independently generated because the papers did not provide the historical indices.
 
-Comparisons are descriptive. Development used public benchmarks including examples from seed 1. The datasets, solver, hardware and random partitions can differ from the publication. Genbase excludes the protein ID. RCV1 has binary inputs here. Local measurements used Octave 9.4 and a single BLAS thread per process. Run each project in a separate session to keep the metric function signatures isolated.
+Comparisons are descriptive. Development used public benchmarks including the splits from seeds 1 and 23. The other splits have also appeared in prior evaluation rounds. The datasets, solver, hardware and random partitions can differ from the publication. Genbase excludes the protein ID. RCV1 has binary inputs here. Local measurements used Octave 9.4 and a single BLAS thread per process. Run each project in a separate session to keep the metric function signatures isolated.
 
 ## Measured results
 
-[MATLAB R2026b benchmark](https://github.com/futuresun912/CLMLC/actions/runs/50964637283) runs both versions on the same five recorded five-fold plans. Each count is the number of dataset and metric means at least as high as the published figure, before rounding. The Octave column is an independent run of the same code on the same plans. Different internal random draws and floating-point computations can change results.
+[MATLAB R2026b benchmark](https://github.com/futuresun912/CLMLC/actions/runs/50971641481) runs both versions on the same five recorded five-fold plans, alternating version order across datasets and seeds. Each count is the number of dataset and metric means at least as high as the published figure, before rounding. The Octave column is an independent run of the same code on the same plans. Different internal random draws and floating-point computations can change results.
 
-| Preset | MATLAB V11 | MATLAB V12 | V12 excluding seed 1 | Octave V12 | Faster datasets in MATLAB | Total time in MATLAB, V11 → V12 |
+| Preset | MATLAB V12 | MATLAB V13 | V13 excluding seeds 1 and 23 | Octave V13 | Faster datasets in MATLAB | Total time in MATLAB, V12 → V13 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v12` | 71/72 | **71/72** | 71/72 | 71/72 | 12/18 | 60.93 s → 59.91 s |
+| `v13` | 71/72 | **71/72** | 71/72 | 71/72 | 7/18 | 96.17 s → 95.25 s |
 
 Times include training, calibration and prediction. The two versions ran on the same runner. Small timing changes can reflect measurement noise. The workflow runs on demand from Actions under **Published benchmark**. Its log emits one `PAPER_ROW` per fold.
 
-All 72 MATLAB score means were unchanged from V11 within 1e-12. Genbase Macro-F1 was 0.749949 against 0.761. The five plans give a conditional ceiling of 0.754074 if unseen training labels are never predicted positive and empty labels contribute zero.
+All 72 MATLAB score means agreed with V12 within 1e-12. The counts above use the same preset for all datasets within each row. The subset excluding seeds 1 and 23 checks sensitivity to the split. It reuses public data.
+
+Genbase Macro-F1 was 0.749949 against 0.761. These five plans give a conditional ceiling of 0.754074 if unseen training labels are never predicted positive and empty labels contribute zero.
+
+On the five Delicious folds of seed 1, Octave reported a mean fitted model size of 54.76 MB for V12 and 41.38 MB for V13, down 24.4%. Cluster assignments and binary predictions agreed on all five folds. These sizes measure the trained variable with `whos`. Peak process memory was not measured.
 
 <details>
-<summary>MATLAB v12 scores and published means</summary>
+<summary>MATLAB v13 scores and published means</summary>
 
 Each cell shows the mean over 25 folds followed by the paper value. Bold cells meet the printed value using the unrounded mean.
 
