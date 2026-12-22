@@ -1,4 +1,4 @@
-function [Z,Zt,r,C,U,mu,W] = CLMLC_cluster(X,Y,Xt,d,k,L,fast,compact,lean,columnwise,reuse,adaptive)
+function [Z,Zt,r,C,U,mu,W] = CLMLC_cluster(X,Y,Xt,d,k,L,fast,compact,lean,columnwise,reuse,adaptive,stationary)
 %CLMLC_CLUSTER Supervised OPLS projection and k-means on training rows.
 %   This helper accepts N-by-L Y. The public CLMLC interface takes L-by-N.
 %   Optional L marks the leading label columns when appending extra
@@ -10,6 +10,8 @@ function [Z,Zt,r,C,U,mu,W] = CLMLC_cluster(X,Y,Xt,d,k,L,fast,compact,lean,column
 %   V11 reuse=true uses a single pass for assignment and refill losses.
 %   V12 adaptive=true tiles wide sparse designs in the dual solve and
 %   caches small projected row blocks across Lloyd iterations.
+%   V13 stationary=true reuses winning distances for stationary centres.
+if nargin<13, stationary = false; end
 if nargin<12, adaptive = false; end
 if nargin<11, reuse = false; end
 if nargin<10, columnwise = false; end
@@ -93,5 +95,5 @@ if issparse(X), Z = Z-offset; end
 Zt = [];
 if ~isempty(Xt), Zt = double(Xt)*U-offset; end
 if lean, clear H V S R; end
-[r,C] = cl_kmeans(Z,min(k,N),compact,lean,columnwise,reuse,adaptive);
+[r,C] = cl_kmeans(Z,min(k,N),compact,lean,columnwise,reuse,adaptive,stationary);
 end

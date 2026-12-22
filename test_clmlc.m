@@ -84,6 +84,7 @@ test_clmlc_v9();
 test_clmlc_v10();
 test_clmlc_v11();
 test_clmlc_v12();
+test_clmlc_v13();
 end
 
 function check_projection(X,Y)

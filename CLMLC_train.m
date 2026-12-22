@@ -25,9 +25,11 @@ function model = CLMLC_train(X,Y,opts)
 %   Requires v10=true.
 %   Add v12=true for bounded sparse products and reuse of sparse
 %   targets and batch prediction constants. Requires v11=true.
+%   Add v13=true to reuse distances to stationary centres and factor
+%   moderately wide sparse local target systems. Requires v12=true.
 if nargin < 3, opts = struct(); end
 defaults = struct('d',30,'k',100,'n',5,'seed',1,'grouping','kmeans','refine',false,'exactGuard',false, ...
-    'enhance',false,'v4',false,'v5',false,'v6',false,'v7',false,'v8',false,'v9',false,'v10',false,'v11',false,'v12',false);
+    'enhance',false,'v4',false,'v5',false,'v6',false,'v7',false,'v8',false,'v9',false,'v10',false,'v11',false,'v12',false,'v13',false);
 keys = fieldnames(defaults);
 if ~isstruct(opts) || ~isscalar(opts) || ~all(ismember(fieldnames(opts),keys))
     error('CLMLC:Options','Expected a scalar struct with documented fields.');
@@ -65,6 +67,11 @@ validateattributes(opts.v11,{'numeric','logical'},{'real','scalar','binary'});
 opts.v11 = logical(opts.v11);
 validateattributes(opts.v12,{'numeric','logical'},{'real','scalar','binary'});
 opts.v12 = logical(opts.v12);
+validateattributes(opts.v13,{'numeric','logical'},{'real','scalar','binary'});
+opts.v13 = logical(opts.v13);
+if opts.v13 && ~opts.v12
+    error('CLMLC:V13','v13 requires v12=true and all preceding enhancement flags.');
+end
 if opts.v12 && ~opts.v11
     error('CLMLC:V12','v12 requires v11=true and all preceding enhancement flags.');
 end
