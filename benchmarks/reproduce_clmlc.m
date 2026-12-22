@@ -14,9 +14,10 @@ if nargin<5, splitMode='native'; end
 if nargin<1, dataDir='prepared'; end
 if nargin<2, outDir='runs'; end
 if nargin<3, variant='kmeans'; end
-variant = validatestring(variant,{'kmeans','spectral','refine','guard','enhance','v4','v5','v6','v7','v8','v9','v10','v11','v12'});
+variant = validatestring(variant,{'kmeans','spectral','refine','guard','enhance','v4','v5','v6','v7','v8','v9','v10','v11','v12','v13'});
 requested=variant;
-useV12=strcmp(variant(end-1:end),'12');
+useV13=strcmp(variant,'v13');
+useV12=useV13 || strcmp(variant(end-1:end),'12');
 useV11=useV12 || strcmp(variant(end-1:end),'11');
 if useV11, variant=[variant(1:end-2) '10']; end
 names = {'birds','genbase','medical','enron','scene','yeast','corel5k','rcv1s1','rcv1s2','rcv1s3','rcv1s4','bibtex','corel16k1','corel16k2','corel16k3','corel16k4','corel16k5','delicious'};
@@ -48,6 +49,7 @@ end
 if nargin>=4 && ~isempty(datasets), names=datasets; end
 if useV11, opts.v11=true; end
 if useV12, opts.v12=true; end
+if useV13, opts.v13=true; end
 variant=requested;
 if ~isempty(outDir), outDir=fullfile(outDir,['CLMLC_' variant]); end
 R = zeros(numel(names),6);
