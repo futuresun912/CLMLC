@@ -41,8 +41,12 @@ if nnz(sum(Y,1)>1)>N/2
     end
 end
 if opts.v4 && issparse(Y), sets = sparse(sets); end
+% A V12 options struct uses the original cluster interface.
+v13 = isfield(opts,'v13') && opts.v13;
+extra = {};
+if v13, extra = {true}; end
 [Z,~,r,m.centres,m.projection,m.center,m.shared] = ...
-    CLMLC_cluster(X,[Y',sets],[],opts.d,opts.k,m.labels,opts.v5,opts.v6,opts.v7,opts.v10,opts.v11,opts.v12);
+    CLMLC_cluster(X,[Y',sets],[],opts.d,opts.k,m.labels,opts.v5,opts.v6,opts.v7,opts.v10,opts.v11,opts.v12,extra{:});
 m.bias = full([mean(Y,2);mean(sets,1)'])-m.shared'*m.center';
 m.local = cell(size(m.centres,1),1);
 Xt = X';
@@ -60,7 +64,13 @@ for c=1:numel(m.local)
     if grouped
         id = find(assign(:,c));
         ix = labels(1:active(c),c);
-        if opts.v12 && numel(ix)>=max(96,3*numel(id))
+        factorLimit = max(96,3*numel(id));
+        if v13
+            % Also factor moderately wide target systems. Reserve a 25%
+            % margin for sparse target storage and the prefix solve.
+            factorLimit = max(96,ceil(1.25*numel(id)));
+        end
+        if opts.v12 && numel(ix)>=factorLimit
             % Gather contiguous sparse columns before reordering labels.
             % Keep sparse targets throughout a factored local fit.
             T = Y(:,id)';
@@ -70,6 +80,7 @@ for c=1:numel(m.local)
         end
     else
         id = find(r==c);
+        factorLimit = max(96,3*numel(id));
         target = Y(:,id);
         f = full(sum(target,2));
         [~,ix] = sort(f,'descend');
@@ -100,7 +111,7 @@ for c=1:numel(m.local)
         % When the cell has many more active labels than examples,
         % keep a Cholesky factor and the sparse targets separately. The
         % regularization floor of .25 applies before this factorization.
-        factored = opts.v7 && size(T,2)>=max(96,3*n) && nnz(T)<.1*numel(T);
+        factored = opts.v7 && size(T,2)>=factorLimit && nnz(T)<.1*numel(T);
         if factored
             T = sparse(T);
             B = chol(G);

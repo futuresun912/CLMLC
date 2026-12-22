@@ -1,5 +1,6 @@
-function [id,C] = cl_kmeans(X,k,compact,lean,columnwise,reuse,adaptive)
+function [id,C] = cl_kmeans(X,k,compact,lean,columnwise,reuse,adaptive,stationary)
 %CL_KMEANS Lloyd iterations with deterministic ties for a given RNG state.
+if nargin<8, stationary = false; end
 if nargin<7, adaptive = false; end
 if nargin<6, reuse = false; end
 if nargin<5, columnwise = false; end
@@ -17,11 +18,38 @@ C = X(randperm(n,k),:);
 columnwise = columnwise && compact && lean && n>=128;
 if columnwise, Xt = X'; end
 reuse = reuse && compact && lean;
+% Far enough into Lloyd iteration, entire clusters stop moving.
+% Use the split on large grids and cap any extra double gather at 8 MiB.
+stationary = stationary && reuse && n*k>=2^18 && k>=16 && numel(X)<=2^20;
+old = [];
 norm2 = [];
 tiles = [];
 prev = zeros(n,1);
 for step=1:20
-    if reuse
+    moving = [];
+    if stationary && ~isempty(old)
+        moving = find(any(old~=C,2));
+        if isempty(moving), break; end
+        if numel(moving)>size(C,1)/2, moving=[]; end
+    end
+    if ~isempty(moving)
+        % For each previous winner that stayed fixed, all other fixed
+        % candidates are still dominated. Only moved rivals can win.
+        moved = false(size(C,1),1);
+        moved(moving) = true;
+        revisit = moved(prev);
+        keepRows = find(~revisit);
+        if ~isempty(keepRows)
+            [which,cost] = cl_nearest(X(keepRows,:),C(moving,:),true,true,true);
+            rival = moving(which);
+            best = partial(keepRows);
+            win = cost<best | (cost==best & rival<prev(keepRows));
+            id(keepRows(win)) = rival(win);
+            partial(keepRows(win)) = cost(win);
+        end
+        % A moving winner may lose to any centre, including one at rest.
+        [id(revisit),partial(revisit)] = cl_nearest(X(revisit,:),C,true,true,true);
+    elseif reuse
         % Use the same row-by-centre BLAS call and tile boundaries as V9.
         % Transposed products can perturb dot products near ties.
         if adaptive && numel(X)<=2^20
@@ -50,6 +78,11 @@ for step=1:20
         count = full(sum(M,2));
     end
     keep = count>0;
+    % Reseeding or removing a centre changes the index map. Invalidate
+    % all cached winners, even if the new centre count happens to match.
+    if stationary
+        if all(keep), old=C; else, old=[]; end
+    end
     if compact && ~all(keep)
         if reuse
             % Assignment omits the row norm, which is constant across
